@@ -36,9 +36,6 @@ async def upload_pdf(file: UploadFile = File(...), db: Session = Depends(get_db)
     pdf_bytes = await file.read()
     text = extract_text_from_pdf(pdf_bytes)
 
-    print("\n=== PDF RAW TEXT START ===")
-    print(text[:1000])   # first 1000 characters
-    print("=== PDF RAW TEXT END ===\n")
     doc_type = classify_document(text)
     fields = extract_fields(text, doc_type)
 
@@ -71,12 +68,21 @@ def list_pdfs(db: Session = Depends(get_db)):
             "lp_id": pdf.lp_id,
             "call_date": str(pdf.call_date) if pdf.call_date else None,
             "call_amount": pdf.call_amount,
+            "currency": pdf.currency,
+            "record_date": str(pdf.record_date) if pdf.record_date else None,
             "distribution_date": str(pdf.distribution_date) if pdf.distribution_date else None,
             "distribution_amount": pdf.distribution_amount,
-            "currency": pdf.currency,
+            "taxable_income": pdf.taxable_income,
+            "tax_exempt_income": pdf.tax_exempt_income,
+            "capital_distribution": pdf.capital_distribution,
+            "company": pdf.company,
+            "valuation": pdf.valuation,
+            "quarter": pdf.quarter,
+            "summary": pdf.summary,
         }
         for pdf in pdfs
     ]
+
 
 @app.get("/download/{pdf_id}")
 def download_pdf(pdf_id: int, db: Session = Depends(get_db)):
