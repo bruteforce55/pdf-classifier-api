@@ -48,7 +48,7 @@ def normalize_date(raw):
             return datetime.strptime(raw, fmt).date()
         except Exception:
             continue
-    return raw
+    return None
 
 def extract_fields(text: str, doc_type: str) -> dict:
     fields = {}
