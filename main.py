@@ -17,7 +17,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Create DB tables
+# Creatimng the DB tables
 Base.metadata.create_all(bind=engine)
 
 # Dependency to get DB session
