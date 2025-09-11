@@ -14,6 +14,19 @@ and stores results in an **SQLite database**.
 - Download original files via `/download`
 
 ---
+## Features
+
+pdf-classifier-api/
+│── main.py         # FastAPI entrypoint – defines routes (/upload, /list, /download)
+│── models.py       # Pydantic models & ORM models (request/response + DB schema)
+│── database.py     # SQLite connection & session management
+│── utils.py        # Helper functions (PDF parsing, regex classification, etc.)
+│── requirements.txt # Project dependencies
+│── README.md       # Project documentation
+│
+└── pdfs.db         # SQLite database file (generated after running the app)
+
+---
 
 ## Getting Started
 
