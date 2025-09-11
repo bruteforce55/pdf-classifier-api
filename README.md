@@ -22,19 +22,19 @@ and stores results in an **SQLite database**.
 ```bash
 git clone https://github.com/bruteforce55/pdf-classifier-api.git
 ```
-2. Move to the project directory
+### 2. Move to the project directory
 ```bash
 cd pdf-classifier-api
 ```
-3. Install dependencies
+### 3. Install dependencies
 ```bash
 pip install -r requirements.txt
 ```
-To update dependencies
+### To update dependencies
 ```bash
 python.exe -m pip install --upgrade pip
 ```
-4. Run the development server
+### 4. Run the development server
 ```bash
 uvicorn main:app --reload --port 8000
 ```
