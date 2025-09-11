@@ -3,6 +3,10 @@ import re
 import pdfplumber
 from datetime import datetime
 
+def clean_text(text: str) -> str:
+    """Normalize whitespace and lowercase the text for robust matching."""
+    return re.sub(r"\s+", " ", text).lower()
+
 def extract_text_from_pdf(file_bytes: bytes) -> str:
     """Extract raw text from PDF bytes."""
     with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
@@ -14,31 +18,44 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
     return text
 
 def classify_document(text: str) -> str:
-    t = text.lower()
+    t_clean = clean_text(text)
+    print("DEBUG >>> first 200 chars of text:", repr(t_clean[:200]))
 
-    # Exclude obvious templates, samples, best-practice docs
-    if any(word in t for word in ["best practices", "template", "sample capital call", "roadmap", "recommendation", "presentation", "guidelines"]):
-        return "Unknown"
-
-    if "capital call" in t:
+    # Capital calls
+    if "capital call" in t_clean:
         return "Capital Call Notice"
-    if ("distribution notice" in t) or ("distribution of" in t):
+
+    # Distributions
+    if "distribution notice" in t_clean or "distribution of" in t_clean:
         return "Distribution Notice"
-    if "valuation report" in t or "business valuation" in t:
+
+    # Valuations
+    if "valuation report" in t_clean or "business valuation" in t_clean:
         return "Valuation Report"
-    quarterly_indicators = [
-        "quarterly letter",
-        "quarterly update",
-        "dear shareholders",
-        "revenue growth",
-        "operating income",
-        "net income",
-        "cash flow",
-        "quarter ended",
-        "q1", "q2", "q3", "q4"
+
+    # Quarterly updates
+    quarterly_patterns = [
+        r"quarterly\s+letter",
+        r"quarterly\s+update",
+        r"dear\s+shareholders",
+        r"investor\s+update",
+        r"quarter\s+ended",
+        r"for\s+quarter\s+ended",
+        r"(?:q\s*[1-4](?:\s*fy)?\s*\d{4})",                     # Q1 2025, Q2FY2024
+        r"(?:[1-4](?:st|nd|rd|th)\s+quarter(?:\s+\d{4})?)",     # 1st quarter 2025
+        r"(?:first|second|third|fourth)\s+quarter(?:\s+\d{4})?" # first quarter 2025
     ]
-    if any(phrase in t for phrase in quarterly_indicators) or re.search(r"q[1-4]\s+\d{4}", t):
-        return "Quarterly Update"
+    for pat in quarterly_patterns:
+        if re.search(pat, t_clean):
+            print(f"DEBUG >>> Matched quarterly pattern: {pat}")
+            return "Quarterly Update"
+
+    # Junk/unknown filters → moved AFTER quarterly checks
+    if any(word in t_clean for word in [
+        "best practices", "template", "sample capital call",
+        "roadmap", "recommendation", "presentation", "guidelines"
+    ]):
+        return "Unknown"
 
     return "Unknown"
 
@@ -118,7 +135,7 @@ def extract_fields(text: str, doc_type: str) -> dict:
 
 
     elif doc_type == "Quarterly Update":
-        if m := re.search(r"(Q[1-4]\s+\d{4})", text, re.I):
+        if m := re.search(r"(Q[1-4](?:\s+FY)?\s*\d{4})", text, re.I):
             fields["quarter"] = m.group(1).upper()
 
         fields["summary"] = text[:300] + "..." if len(text) > 300 else text
