@@ -15,9 +15,14 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
 
 def classify_document(text: str) -> str:
     t = text.lower()
+
+    # Exclude obvious templates, samples, best-practice docs
+    if any(word in t for word in ["best practices", "template", "sample capital call", "roadmap", "recommendation", "presentation", "guidelines"]):
+        return "Unknown"
+
     if "capital call" in t:
         return "Capital Call Notice"
-    if "distribution" in t and "distribution notice" in t or "distribution of" in t:
+    if ("distribution notice" in t) or ("distribution of" in t):
         return "Distribution Notice"
     if "valuation report" in t or "business valuation" in t:
         return "Valuation Report"
@@ -58,52 +63,56 @@ def extract_fields(text: str, doc_type: str) -> dict:
         if "Fund" in first_line:
             fields["fund_id"] = first_line
 
-        # Call Date
-        if m := re.search(r"due.*on\s+([A-Za-z]+\s+\d{1,2},\s+\d{4})", text, re.IGNORECASE):
+        # Call Date – multiple patterns
+        if m := re.search(r"Due Date[:\s]+([A-Za-z]+\s+\d{1,2},\s+\d{4})", text, re.IGNORECASE):
+            fields["call_date"] = normalize_date(m.group(1))
+        elif m := re.search(r"(?:due.*on|payable.*on|by)\s+([A-Za-z]+\s+\d{1,2},\s+\d{4})", text, re.IGNORECASE):
             fields["call_date"] = normalize_date(m.group(1))
 
-        # Amount + Currency
+        # Amount + Currency (CAD $0, USD $123, Total Capital Call …)
         if m := re.search(r"([A-Z]{3})\s*\$([\d,]+(?:\.\d{1,2})?)", text):
             fields["currency"] = m.group(1)
             fields["call_amount"] = float(m.group(2).replace(",", ""))
+        elif m := re.search(r"Total Capital Call\s*\$([\d,]+(?:\.\d{1,2})?)", text, re.I):
+            fields["call_amount"] = float(m.group(1).replace(",", ""))
+        elif m := re.search(r"Total amount applied to capital:\s*\$([\d,]+(?:\.\d{1,2})?)", text, re.I):
+            fields["call_amount"] = float(m.group(1).replace(",", ""))
 
     elif doc_type == "Distribution Notice":
-        # Record Date
-        if m := re.search(r"Record Date.*?(\d{1,2}\s+[A-Za-z]+\s+\d{4})", text, re.IGNORECASE):
+        if m := re.search(r"Record Date.*?(\d{1,2}\s+[A-Za-z]+\s+\d{4})", text, re.I):
             fields["record_date"] = normalize_date(m.group(1))
 
-        # Payment Date
-        if m := re.search(r"Payment of Distribution.*?(\d{1,2}\s+[A-Za-z]+\s+\d{4})", text, re.IGNORECASE):
+        if m := re.search(r"Payment of Distribution.*?(\d{1,2}\s+[A-Za-z]+\s+\d{4})", text, re.I):
             fields["distribution_date"] = normalize_date(m.group(1))
 
-        # Total distribution per unit
-        if m := re.search(r"distribution of\s+([\d.]+)\s+cents", text, re.IGNORECASE):
+        if m := re.search(r"Total Distribution\s*\$([\d,]+(?:\.\d{1,2})?)", text, re.I):
+            fields["distribution_amount"] = float(m.group(1).replace(",", ""))
+        elif m := re.search(r"distribution of\s+([\d.]+)\s+cents", text, re.I):
             fields["distribution_amount"] = float(m.group(1))
 
-        # Breakdown
-        if m := re.search(r"taxable income distribution of\s+([\d.]+)\s+cents", text, re.IGNORECASE):
+        if m := re.search(r"taxable income distribution of\s+([\d.]+)\s+cents", text, re.I):
             fields["taxable_income"] = float(m.group(1))
-        if m := re.search(r"tax-exempt income distribution of\s+([\d.]+)\s+cents", text, re.IGNORECASE):
+        if m := re.search(r"tax-exempt income distribution of\s+([\d.]+)\s+cents", text, re.I):
             fields["tax_exempt_income"] = float(m.group(1))
-        if m := re.search(r"capital distribution of\s+([\d.]+)\s+cents", text, re.IGNORECASE):
+        if m := re.search(r"capital distribution of\s+([\d.]+)\s+cents", text, re.I):
             fields["capital_distribution"] = float(m.group(1))
 
     elif doc_type == "Valuation Report":
-        # Company being valued
-        if m := re.search(r"Business Valuation Report\s+([\w\s,&.-]+)", text, re.IGNORECASE):
+        if m := re.search(r"Business Valuation Report\s+([\w\s,&.-]+)", text, re.I):
             fields["company"] = m.group(1).strip()
 
-        # Valuation
         if m := re.search(r"(USD|CAD|SGD|EUR|GBP)\s*\$?([\d,]+(?:\.\d{1,2})?)", text):
             fields["currency"] = m.group(1)
             fields["valuation"] = float(m.group(2).replace(",", ""))
 
     elif doc_type == "Quarterly Update":
-        # Quarter
-        if m := re.search(r"(Q[1-4]\s+\d{4})", text, re.IGNORECASE):
+        if m := re.search(r"(Q[1-4]\s+\d{4})", text, re.I):
             fields["quarter"] = m.group(1).upper()
 
-        # Simple summary snippet
+        fields["summary"] = text[:300] + "..." if len(text) > 300 else text
+
+    # Fallback: if nothing extracted, at least store a snippet
+    if not fields:
         fields["summary"] = text[:300] + "..." if len(text) > 300 else text
 
     return fields

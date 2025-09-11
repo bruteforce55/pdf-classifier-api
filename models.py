@@ -14,6 +14,7 @@ class PDFFile(Base):
     lp_id = Column(String, nullable=True)
     call_date = Column(Date, nullable=True)
     call_amount = Column(Float, nullable=True)
+    due_date = Column(Date, nullable=True)
     currency = Column(String, nullable=True)
 
     # Distribution
