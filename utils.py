@@ -98,12 +98,24 @@ def extract_fields(text: str, doc_type: str) -> dict:
             fields["capital_distribution"] = float(m.group(1))
 
     elif doc_type == "Valuation Report":
-        if m := re.search(r"Business Valuation Report\s+([\w\s,&.-]+)", text, re.I):
+        m = re.search(r"Business Valuation Report\s*\n([\w\s,&.-]+)", text, re.I)
+        if m:
             fields["company"] = m.group(1).strip()
+        else:
+            # fallback: find first line with 'Corporation', 'Limited', etc.
+            m2 = re.search(r"([A-Z][\w\s]+(?:Corporation|Limited|Inc))", text)
+            if m2:
+                fields["company"] = m2.group(1).strip()
 
-        if m := re.search(r"(USD|CAD|SGD|EUR|GBP)\s*\$?([\d,]+(?:\.\d{1,2})?)", text):
-            fields["currency"] = m.group(1)
-            fields["valuation"] = float(m.group(2).replace(",", ""))
+        # Valuation: look for USD, CAD, etc. anywhere near 'valuation'
+        m_val = re.search(r"(USD|CAD|SGD|EUR|GBP)[\s$]*([\d,]+(?:\.\d{1,2})?).{0,50}valuation", text, re.I)
+        if not m_val:
+            # fallback: just first USD amount after 'valuation'
+            m_val = re.search(r"valuation.*?(USD|CAD|SGD|EUR|GBP)[\s$]*([\d,]+(?:\.\d{1,2})?)", text, re.I)
+        if m_val:
+            fields["currency"] = m_val.group(1)
+            fields["valuation"] = float(m_val.group(2).replace(",", ""))
+
 
     elif doc_type == "Quarterly Update":
         if m := re.search(r"(Q[1-4]\s+\d{4})", text, re.I):
